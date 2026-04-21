@@ -1,0 +1,57 @@
+Bootstrap: docker
+From: ubuntu:22.04
+
+%post
+    set -e
+
+    echo "Installing system dependencies..."
+    apt-get update && apt-get install -y --no-install-recommends \
+        wget \
+        git \
+        python3.10 \
+        python3.10-venv \
+        python3-pip \
+        build-essential \
+        vim \
+        ca-certificates \
+        curl \
+        bzip2 \
+        openssl \
+        && rm -rf /var/lib/apt/lists/*
+
+    echo "Setting Python 3.10 as default..."
+    update-alternatives --install /usr/bin/python python /usr/bin/python3.10 1
+
+    echo "Upgrading pip tooling..."
+    python -m pip install --upgrade pip setuptools wheel build
+
+    echo "Installing uv..."
+    pip install uv
+
+    echo "Cloning Isaac-related repositories..."
+    cd /opt
+
+    git clone https://github.com/Gepetto/h1v2-Isaac.git
+    cd h1v2-Isaac && uv sync
+
+    echo "Installing Isaac Sim..."
+    uv pip install "isaacsim[all]" --extra-index-url https://pypi.nvidia.com
+
+    echo "Installing IsaacLab..."
+    cd /opt
+    git clone https://github.com/isaac-sim/IsaacLab.git
+    cd IsaacLab && ./isaaclab.sh --install
+
+    echo "Installing Joseph's repo..."
+    cd /opt
+    git clone https://github.com/machines-in-motion/rob6323_go2_project.git
+    uv pip install -e /opt/rob6323_go2_project/source/rob6323_go2
+
+%environment
+    export PATH=/usr/local/bin:$PATH
+    export PYTHONUNBUFFERED=1
+
+%runscript
+    echo "Isaac container is ready."
+    exec "$@"
+
